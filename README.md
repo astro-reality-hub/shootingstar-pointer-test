@@ -2,7 +2,7 @@
 
 スマホをリモコンのように、流れ星が流れた方向へ向けると、**方位**と**高度角**を測って、流れた場所を**地図に推定して表示**するアプリです。インストール不要で、ブラウザで動きます。（Android・iPhone対応）
 
-**アプリを開く: 【https://astro-reality-hub.github.io/shootingstar-pointer/】**
+**アプリを開く: 【https://astro-reality-hub.github.io/shootingstar-pointer-test/】**
 
 ## できること
 
