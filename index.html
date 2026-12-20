@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080b14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="manifest" href="manifest.json">
+<title>流星ポインター</title>
+<meta name="description" content="スマホをリモコンのように流れ星の方向へ向けると、方位と高度角から、流れた場所を地図に推定します。Android・iPhone対応。">
+<!-- SNSで共有されたときの表示(OGP) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="流星ポインター">
+<meta property="og:title" content="流星ポインター">
+<meta property="og:description" content="スマホを流れ星に向けるだけ。方位と高度角から、流れた場所を地図に推定します(Android・iPhone対応)。">
+<meta property="og:url" content="https://astro-reality-hub.github.io/shootingstar-pointer/">
+<meta property="og:image" content="https://astro-reality-hub.github.io/shootingstar-pointer/ogp.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="流星ポインター">
+<meta name="twitter:description" content="スマホを流れ星に向けるだけ。方位と高度角から、流れた場所を地図に推定します。">
+<meta name="twitter:image" content="https://astro-reality-hub.github.io/shootingstar-pointer/ogp.png">
+<meta name="application-name" content="流星ポインター">
+<meta name="apple-mobile-web-app-title" content="流星ポインター">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root { --bg:#080b14; --panel:#121829; --fg:#d9deea; --dim:#7d869c; --line:#26304f; --accent:#e8554e; --on:#2f6fd6; }
+  body.night { --bg:#000; --panel:transparent; --fg:#8c1f1f; --dim:#5c1515; --line:#3d0f0f; --accent:transparent; --on:#140000; }
+  html, body { height:100%; margin:0; }
+  body { display:flex; flex-direction:column; background:var(--bg); color:var(--fg);
+         font-family:system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;
+         padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom); }
+  #head { display:flex; justify-content:space-between; align-items:flex-end; padding-right:14px; }
+  #dir { font-size:30px; font-weight:700; padding:10px 14px 0; white-space:pre; line-height:1.25; }
+  #headR { flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+  #helpBtn { padding:6px 12px; font-size:13px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--fg); }
+  #credit { flex:none; font-size:11px; color:var(--dim); padding-bottom:4px; white-space:nowrap; }
+  #gmap { display:block; text-align:center; font-size:13px; padding:0 14px 6px; color:var(--fg); }
+  #gmap[hidden] { display:none; }
+  #info { font-size:13px; padding:4px 14px; min-height:2.6em; white-space:pre-line; color:var(--fg); }
+  .row { display:flex; gap:6px; padding:3px 14px 5px; align-items:center; }
+  .row button, .ptools button, .ptools a.btn { flex:1; background:var(--panel); color:var(--fg); border:1px solid var(--line);
+                border-radius:8px; padding:10px 4px; font-size:13px; }
+  .ptools a.btn { display:flex; align-items:center; justify-content:center; text-decoration:none; text-align:center; }
+  .row button[aria-pressed="true"], .ptools button:active, .ptools a.btn:active { border-color:var(--fg); }
+  .row label { font-size:12px; color:var(--dim); display:flex; align-items:center; gap:4px; }
+  .row input { background:var(--panel); color:var(--fg); border:1px solid var(--line);
+               border-radius:6px; padding:7px; font-size:14px; min-width:0; }
+  .tight { padding-left:10px; padding-right:10px; gap:4px; }
+  .tight input[type="number"] { box-sizing:border-box; padding:7px 2px; text-align:center; }
+  #region { flex:1; width:0; min-width:0; font-size:13px; }
+  #height { width:62px; font-size:13px; } #decl { width:46px; }
+  #hreset { flex:none; width:30px; height:32px; padding:0; font-size:16px; line-height:1; }
+  .row .chk { color:var(--fg); font-size:13px; white-space:nowrap; gap:5px; }
+  .row .chk input { appearance:none; -webkit-appearance:none; flex:none; width:22px; height:22px; padding:0; margin:0;
+                    border:1px solid #5a6a99; border-radius:5px; background:transparent; }
+  .row .chk input:checked { background:#2f6fd6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/80% no-repeat; border-color:#7aa8ff; }
+  body.night .row .chk input { border-color:#6b1818; background:transparent; }
+  body.night .row .chk input:checked { background:#140000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5' fill='none' stroke='%238c1f1f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/80% no-repeat; border-color:#8c1f1f; }
+  .row input:disabled, .row button:disabled { opacity:.5; }
+  .row input::placeholder { color:var(--dim); }
+  #map { flex:1; min-height:0; background:var(--bg); }
+  #map { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }   /* iPhoneの長押しメニュー対策 */
+  [hidden] { display:none !important; }
+  #row1 button { flex:1 1 auto; white-space:nowrap; }
+  #dbg { font-size:11px; color:var(--dim); }
+  #help { position:fixed; inset:0; z-index:3300; display:flex; background:rgba(0,0,0,.6); overflow-y:auto; }
+  #help .box { width:min(90vw,380px); margin:auto; padding:16px 16px 14px; background:var(--bg); color:var(--fg);
+               border:1px solid var(--line); border-radius:12px; box-shadow:0 6px 20px rgba(0,0,0,.5); }
+  #help h2 { margin:0 0 4px; font-size:19px; letter-spacing:.08em; text-align:center; }
+  #help .start-fig { height:min(26vh,210px); margin:6px auto 8px; }
+  #help .cap { margin:0 0 12px; font-size:15px; line-height:1.6; text-align:center; font-weight:700; }
+  #help ol, #help ul { margin:0 0 10px; padding-left:1.4em; font-size:14px; line-height:1.65; }
+  #help li { margin-bottom:4px; }
+  #help .sub { margin:10px 0 4px; font-size:13px; color:var(--dim); }
+  #help button.close { display:block; margin:12px auto 0; min-width:110px; padding:10px 20px; font-size:15px; border-radius:8px;
+                       border:1px solid var(--fg); background:var(--panel); color:var(--fg); }
+  body.night #help { background:rgba(0,0,0,.75); } body.night #help .box { box-shadow:none; }
+  #notice { position:fixed; inset:0; z-index:3200; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.55); }
+  #notice .box { width:min(76vw,280px); padding:18px 16px 14px; text-align:center; background:var(--bg); color:var(--fg);
+                 border:1px solid var(--line); border-radius:12px; box-shadow:0 6px 20px rgba(0,0,0,.5); }
+  #notice p { margin:0 0 14px; font-size:15px; line-height:1.6; }
+  #notice button { min-width:96px; padding:10px 20px; font-size:15px; border-radius:8px; border:1px solid var(--fg);
+                   background:var(--panel); color:var(--fg); }
+  body.night #notice { background:rgba(0,0,0,.7); } body.night #notice .box { box-shadow:none; }
+  #hlist { position:fixed; z-index:3500; min-width:150px; background:var(--bg); border:1px solid var(--line);
+           border-radius:8px; overflow:hidden; box-shadow:0 4px 14px rgba(0,0,0,.45); }
+  #hlist button { display:block; width:100%; text-align:left; padding:12px 14px; font-size:15px; border:0;
+                  border-bottom:1px solid var(--line); background:transparent; color:var(--fg); }
+  #hlist button:last-child { border-bottom:0; }
+  body.night #hlist { box-shadow:none; }
+  #kml { flex:2.6; } #closeResult { flex:.8; }
+  #start { position:fixed; inset:0; z-index:3000; display:flex; overflow-y:auto; background:var(--bg); }
+  .start-box { width:min(88vw,360px); text-align:center; margin:auto; padding:14px 0; }
+  .start-head { display:flex; align-items:center; justify-content:center; gap:12px; margin-bottom:6px; }
+  .start-icon { width:56px; height:56px; border-radius:13px; flex:none; }
+  body.night .start-icon { filter:grayscale(1) brightness(0.15) sepia(1) saturate(16) hue-rotate(-22deg) brightness(0.95); }   /* ナイトモードでは、他の表示と同じ暗い赤に */
+  .start-title { font-size:26px; font-weight:700; letter-spacing:.12em; }
+  .start-lead { font-size:14px; color:var(--dim); margin:0 0 20px; }
+  .startbtn { display:flex; flex-direction:column; align-items:center; width:100%; margin-bottom:12px; padding:22px 8px;
+              font-size:22px; font-weight:700; border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--fg); }
+  .startbtn small { font-size:12px; font-weight:400; color:var(--dim); margin-top:6px; }
+  .startbtn.last { border-color:var(--fg); }
+  .start-msg { font-size:13px; color:var(--dim); min-height:0; margin:6px 0; white-space:pre-line; }
+  /* 機種の選択画面: SNS用の画像(ogp.png)と同じ、星空の背景と配色。ナイトモードには適用しない */
+  body:not(.night) #start { --fg:#f0f4ff; --dim:#a8b4d8; --line:#3a4c85; --panel:#1d2852; color:var(--fg);
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Ccircle cx='3%25' cy='5%25' r='2' fill='%23c8d0e8' fill-opacity='0.8'/%3E%3Ccircle cx='29%25' cy='5%25' r='2' fill='%23c8d0e8' fill-opacity='0.6'/%3E%3Ccircle cx='33%25' cy='9%25' r='3' fill='%23c8d0e8' fill-opacity='0.9'/%3E%3Ccircle cx='65%25' cy='7%25' r='2' fill='%23c8d0e8' fill-opacity='0.7'/%3E%3Ccircle cx='77%25' cy='8%25' r='2' fill='%23c8d0e8' fill-opacity='0.6'/%3E%3Ccircle cx='86%25' cy='3%25' r='3' fill='%23c8d0e8' fill-opacity='0.5'/%3E%3Ccircle cx='84%25' cy='12%25' r='2' fill='%23c8d0e8' fill-opacity='0.5'/%3E%3Ccircle cx='6%25' cy='18%25' r='2' fill='%23c8d0e8' fill-opacity='0.7'/%3E%3Ccircle cx='14%25' cy='23%25' r='3' fill='%23c8d0e8' fill-opacity='0.7'/%3E%3Ccircle cx='93%25' cy='27%25' r='1.5' fill='%23c8d0e8' fill-opacity='0.6'/%3E%3Ccircle cx='5%25' cy='37%25' r='2' fill='%23c8d0e8' fill-opacity='0.6'/%3E%3Ccircle cx='96%25' cy='44%25' r='2' fill='%23c8d0e8' fill-opacity='0.7'/%3E%3Ccircle cx='3%25' cy='47%25' r='2' fill='%23c8d0e8' fill-opacity='0.8'/%3E%3Ccircle cx='9%25' cy='56%25' r='1.5' fill='%23c8d0e8' fill-opacity='0.5'/%3E%3Ccircle cx='94%25' cy='60%25' r='1.5' fill='%23c8d0e8' fill-opacity='0.6'/%3E%3Ccircle cx='4%25' cy='66%25' r='2' fill='%23c8d0e8' fill-opacity='0.6'/%3E%3Ccircle cx='13%25' cy='74%25' r='3' fill='%23c8d0e8' fill-opacity='0.7'/%3E%3Ccircle cx='91%25' cy='73%25' r='2' fill='%23c8d0e8' fill-opacity='0.7'/%3E%3Ccircle cx='7%25' cy='82%25' r='2' fill='%23c8d0e8' fill-opacity='0.5'/%3E%3Ccircle cx='96%25' cy='87%25' r='2' fill='%23c8d0e8' fill-opacity='0.6'/%3E%3Ccircle cx='25%25' cy='91%25' r='2' fill='%23c8d0e8' fill-opacity='0.5'/%3E%3Ccircle cx='56%25' cy='94%25' r='3' fill='%23c8d0e8' fill-opacity='0.5'/%3E%3Ccircle cx='78%25' cy='96%25' r='1.5' fill='%23c8d0e8' fill-opacity='0.5'/%3E%3Ccircle cx='42%25' cy='2%25' r='1.5' fill='%23c8d0e8' fill-opacity='0.5'/%3E%3Ccircle cx='12%25' cy='95%25' r='2' fill='%23c8d0e8' fill-opacity='0.6'/%3E%3Ccircle cx='88%25' cy='93%25' r='1.5' fill='%23c8d0e8' fill-opacity='0.5'/%3E%3C/svg%3E"), linear-gradient(#080c1e, #121a3b 50%, #1b2757); }
+  body:not(.night) #start .start-lead { color:#ffd68a; font-weight:700; }
+  body:not(.night) #start .startbtn.last { border:2px solid #7aa8ff; }
+  body:not(.night) #start .startbtn small { color:#a8b4d8; }
+  /* 使い方の絵: 画像は「形(マスク)」として使い、色は「流星ポインター」の文字と同じ色(ナイトモードでは暗い赤)を付ける */
+  .start-fig { height:min(22.4vh,192px); aspect-ratio:256/480; margin:4px auto 10px; background:var(--fg);
+    -webkit-mask:url("data:image/png;base64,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") center/contain no-repeat;
+    mask:url("data:image/png;base64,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") center/contain no-repeat; }
+  #bottom { height:25vh; display:flex; flex-direction:column; }
+  #lock { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+          font-size:36px; font-weight:700; border:0; border-radius:0; background:var(--accent); color:#fff; }
+  #lock .app { font-size:15px; font-weight:400; letter-spacing:.15em; opacity:.85; margin-bottom:6px; }
+  #panel { display:none; flex:1; flex-direction:column; min-height:0; }
+  #bottom.show-result #lock { display:none; }
+  #bottom.show-result #panel { display:flex; }
+  .ptools { display:flex; gap:6px; padding:6px 14px; }
+  #resultText { flex:1; min-height:0; margin:0 14px 8px; padding:8px; resize:none; white-space:pre;
+                background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:6px;
+                font:12px/1.5 ui-monospace,Menlo,Consolas,monospace; }
+  #lock.on { background:var(--on); }
+  body.night #lock { color:var(--fg); border-top:1px solid var(--line); }
+  button:focus-visible, input:focus-visible { outline:2px solid #9bbcff; outline-offset:2px; }
+
+  /* 地図上の図形(昼) */
+  .obs { width:16px; height:16px; margin:1px; box-sizing:border-box; background:#7aa8ff; border:2px solid #fff; border-radius:50%; }
+  .m-line { stroke:#ff6b5e; stroke-width:4; }
+  .m-meteor { stroke:#fff; stroke-width:2; fill:#e8554e; fill-opacity:1; }
+  .m-dot { stroke:none; fill:#ffb347; fill-opacity:1; }
+  .m-trail { stroke:#ffb347; stroke-width:2; fill:none; }
+
+  /* ナイトモード: 黒地に暗い赤の線だけ */
+  /* 白黒にして反転し、他の表示と同じ暗い赤(#8c1f1f)に色付け。SVGフィルターは iPhone(Safari)で効かないため、CSSの標準の関数だけで表す */
+  body.night .leaflet-tile-pane { -webkit-filter:grayscale(1) invert(1) contrast(1.25) brightness(0.15) sepia(1) saturate(16) hue-rotate(-22deg) brightness(0.95); filter:grayscale(1) invert(1) contrast(1.25) brightness(0.15) sepia(1) saturate(16) hue-rotate(-22deg) brightness(0.95); }
+  body.night .obs { background:#b03030; border-color:#000; }
+  body.night .m-line { stroke:#a22; stroke-width:2; }
+  body.night .m-meteor { stroke:#c33; stroke-width:2; fill:none; }
+  body.night .m-dot { fill:#c33; }
+  body.night .m-trail { stroke:#a22; stroke-width:1; }
+  body.night .leaflet-popup-content-wrapper, body.night .leaflet-popup-tip,
+  body.night .leaflet-tooltip { background:#000; color:#a33; border:1px solid #511; box-shadow:none; }
+  body.night .leaflet-tooltip-top:before { border-top-color:#511; }
+  body.night .leaflet-bar a, body.night .leaflet-control-attribution
+    { background:#000; color:#a33; border-color:#511; }
+  body.night .leaflet-control-attribution a { color:#733; }
+</style>
+</head>
+<body>
+<div id="head">
+  <div id="dir">方位 --°<br>高度角 --°</div>
+  <div id="headR">
+    <button id="helpBtn" type="button">使い方</button>
+    <div id="credit">© 天体感測室</div>
+  </div>
+</div>
+<div id="info">計測中</div>
+<a id="gmap" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
+<div class="row" id="sensorRow" hidden><span id="dbg"></span></div>
+<div class="row" id="row1">
+  <button id="result" aria-pressed="false">観測結果</button>
+  <button id="clear">履歴消去</button>
+  <button id="night" aria-pressed="false">ナイトモード</button>
+  <button id="ext" type="button" aria-pressed="false">拡張モード</button>
+</div>
+<div class="row tight">
+  <label class="ext-only">高さ<input id="height" type="number" inputmode="decimal" min="0.001" max="1000000" step="any" value="100">km</label>
+  <button id="hreset" class="ext-only" type="button" title="高さを100kmに戻す" aria-label="高さを100kmに戻す">↺</button>
+  <label class="chk ext-only"><input id="cont" type="checkbox">連続計測</label>
+  <input id="region" type="text" placeholder="地域名">
+  <label class="ext-only">偏角<input id="decl" type="number" step="0.1" value="-7.5">°</label>
+</div>
+<div id="map"></div>
+<div id="bottom">
+  <button id="lock"><span class="app">流星ポインター</span><span id="lockLabel">ロック</span></button>
+  <div id="panel">
+    <div class="ptools">
+      <button id="copy">履歴コピー</button>
+      <a id="kml" class="btn ext-only" role="button" href="#" download="">GoogleEarth出力（長押し）</a>
+      <button id="closeResult">閉じる</button>
+    </div>
+    <textarea id="resultText" readonly wrap="off" aria-label="観測結果"></textarea>
+  </div>
+</div>
+
+<div id="hlist" hidden>
+  <button type="button" data-km="10">飛行機 10km</button>
+  <button type="button" data-km="100">流星 100km</button>
+  <button type="button" data-km="400">ISS 400km</button>
+  <button type="button" data-km="380000">月 380000km</button>
+</div>
+
+<div id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="box">
+    <h2 id="helpTitle">使い方</h2>
+    <div class="start-fig" role="img" aria-label="スマホをリモコンのように持って、流れ星の方向に向けるイメージ"></div>
+    <p class="cap">スマホを<br>テレビのリモコンのように持って、<br>流れ星が流れたところを指します</p>
+    <ol>
+      <li>最初に、<b>地図を長押し</b>して、観測地を設定します。観測地が決まっていないと、場所を推定できません。</li>
+      <li>流れ星が流れた方向に、<b>スマホの上端</b>を向けます。リモコンを向けるように、まっすぐ指してください。画面に、方位と高度角が出ます。</li>
+      <li><b>「ロック」</b>を押すと、測定が固定され、流れた場所の推定位置が、地図に出ます。</li>
+      <li>もう一度押す（「解除して再計測」）と、続けて測れます。</li>
+    </ol>
+    <p class="sub">ポイント</p>
+    <ul>
+      <li>地図に出る場所は、流れ星が高さ100kmで光ったと仮定した推定位置です。隕石の落下地点ではありませんし、そもそも流星群は上空で燃え尽きます（気化）。</li>
+      <li>金属や磁石の近くでは、方位がずれます。</li>
+      <li>暗い場所では、「ナイトモード」が便利です。</li>
+      <li>「観測結果」で、測定の一覧を見たり、コピーしたりできます。</li>
+      <li>「拡張モード」では、高さの変更、連続計測、Google Earth用ファイルの出力ができます。月などの遠い場所で、推定位置が地図に収まらないときは、画面に「Googleマップで開く」が出ます。</li>
+    </ul>
+    <button id="helpClose" class="close" type="button">閉じる</button>
+  </div>
+</div>
+
+<div id="notice" hidden role="dialog" aria-modal="true" aria-label="お知らせ">
+  <div class="box">
+    <p>地図上で長押しして観測地を設定します</p>
+    <button id="noticeOk" type="button">OK</button>
+  </div>
+</div>
+
+<div id="start">
+  <div class="start-box">
+    <div class="start-head"><img class="start-icon" src="icon-192.png" width="56" height="56" alt=""><div class="start-title">流星ポインター</div></div>
+    <div class="start-fig" role="img" aria-label="スマホをリモコンのように持って、流れ星の方向に向けるイメージ"></div>
+    <p class="start-lead">お使いの機種を選んで開始してください</p>
+    <button id="startAndroid" class="startbtn" type="button">Android で開始<small>Chrome で開いてください</small></button>
+    <button id="startIos" class="startbtn" type="button">iPhone で開始<small>Safari で開いてください</small></button>
+    <p id="startMsg" class="start-msg"></p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const D = Math.PI / 180, R = 6371.0;
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+// 距離の表示桁(高さが小さい設定でも0kmにならないように)
+const fmtKm = v => v >= 100 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(3);
+const fmtTime = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const load = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+
+// ---------- 地図 ----------
+const map = L.map('map', { minZoom: 5, maxZoom: 18 }).setView([37.5, 137.5], 5);
+L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
+  minZoom: 5, maxZoom: 18,
+  attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院</a>'
+}).addTo(map);
+window.addEventListener('resize', () => map.invalidateSize());
+
+// ---------- 状態 ----------
+let observer = null, observerMarker = null, regionEdited = false;
+let locked = false, curAz = 0, curAlt = 0;
+let fe = 0, fn = 0, fu = 0, hasFirst = false;
+let currentLine = null, meteorMarkers = [], historyPoints = [], maxGroundKm = 0;
+let records = load('records') || [];
+let declEdited = false;
+
+// ---------- 球面幾何 ----------
+function meteorPoint(lat, lon, azDeg, altDeg, H = 100) {
+  const h = altDeg * D, s = Math.sin(h);
+  // 視線方向の距離(桁落ちを避けるため、分子を有理化した形で計算。高さが0.001kmでも安定)
+  const d = (2 * R * H + H * H) / (Math.sqrt(R * R * s * s + 2 * R * H + H * H) + R * s);
+  const th = Math.atan2(d * Math.cos(h), R + d * s);
+  const b = azDeg * D, p1 = lat * D, l1 = lon * D;
+  const p2 = Math.asin(Math.sin(p1) * Math.cos(th) + Math.cos(p1) * Math.sin(th) * Math.cos(b));
+  const l2 = l1 + Math.atan2(Math.sin(b) * Math.sin(th) * Math.cos(p1),
+                             Math.cos(th) - Math.sin(p1) * Math.sin(p2));
+  return { lat: p2 / D, lon: ((l2 / D + 540) % 360) - 180, groundKm: R * th, slantKm: d };
+}
+const NAMES = ["北","北北東","北東","東北東","東","東南東","南東","南南東","南","南南西","南西","西南西","西","西北西","北西","北北西"];
+const compass = az => NAMES[Math.floor((az + 11.25) / 22.5) % 16];
+// 日本付近の磁気偏角の簡易近似(誤差±1°程度)。気になる場合は「偏角」欄に直接入力してください。
+const declApprox = lat => -(5.0 + 0.25 * (lat - 26));
+
+// ---------- 高さ(流れ星が流れた高度の仮定) ----------
+const H_MIN = 0.001, H_MAX = 1000000, H_DEF = 100;
+function getHeightKm() {
+  const v = parseFloat($('height').value);
+  return isFinite(v) ? Math.min(H_MAX, Math.max(H_MIN, v)) : H_DEF;
+}
+$('height').addEventListener('change', () => {
+  const raw = parseFloat($('height').value), h = getHeightKm();
+  if (!isFinite(raw) || raw < H_MIN || raw > H_MAX)
+    $('info').textContent = `高さは ${H_MIN}〜${H_MAX} km の範囲で入力してください(${h} km にしました)`;
+  $('height').value = h;
+});
+$('hreset').addEventListener('click', () => {
+  $('height').value = H_DEF;
+  $('info').textContent = `高さを ${H_DEF} km に戻しました`;
+});
+
+// ---------- 観測地点・地域名 ----------
+// 地域名の取得: 国土地理院の逆ジオコーダ(緯度経度→市区町村コード)と、市区町村コード→名称の変換表(muni.js)
+function loadMuni() {
+  return new Promise((resolve, reject) => {
+    if (window.GSI && window.GSI.MUNI_ARRAY) return resolve();
+    window.GSI = window.GSI || {};
+    const el = document.createElement('script');
+    el.src = 'https://maps.gsi.go.jp/js/muni.js';
+    el.onload = () => (window.GSI.MUNI_ARRAY ? resolve() : reject());
+    el.onerror = reject;
+    document.head.appendChild(el);
+  });
+}
+async function lookupRegion(lat, lon) {
+  try {
+    const r = await fetch(`https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=${lat}&lon=${lon}`);
+    const res = (await r.json()).results;
+    if (!res || !res.muniCd) return '';
+    await loadMuni();
+    const t = window.GSI.MUNI_ARRAY, c = String(res.muniCd);
+    const m = t[c] || t[String(parseInt(c, 10))] || t[c.padStart(5, '0')];   // "都道府県コード,都道府県名,市区町村コード,市区町村名"
+    if (!m) return '';
+    const [, pref, , city] = m.split(',');
+    return pref + city.replace(/\s+/g, '');
+  } catch (e) { return ''; }
+}
+const saveObserver = () => observer && store('observer', [observer.lat, observer.lng, $('region').value]);
+
+function setObserver(ll, center, save = true, region = '') {
+  const me = observer = L.latLng(ll.lat, ll.lng);
+  if (observerMarker) map.removeLayer(observerMarker);
+  observerMarker = L.marker(me, { icon: L.divIcon({ className: '', html: '<div class="obs"></div>', iconSize: [18, 18] }) })
+    .addTo(map).bindTooltip('観測地点');
+  if (!declEdited) $('decl').value = declApprox(me.lat).toFixed(1);
+  if (center) map.setView(me, 8);
+  regionEdited = false;
+  if (region) $('region').value = region;       // 保存済みの地域名を復元
+  else {                                        // 長押しした場所の地域名を取得して表示
+    $('region').value = '';
+    $('region').placeholder = '取得中…';
+    lookupRegion(me.lat, me.lng).then(n => {
+      if (observer !== me || regionEdited) return;
+      $('region').value = n;
+      $('region').placeholder = n ? '地域名' : '手入力';
+      saveObserver();
+    });
+  }
+  if (save) saveObserver();
+}
+map.on('contextmenu', e => setObserver(e.latlng, false));   // 長押しで設定
+$('decl').addEventListener('input', () => { declEdited = true; });
+$('region').addEventListener('input', () => { regionEdited = true; saveObserver(); });
+
+// ---------- センサー ----------
+// スマホ上端(デバイスY軸)の向きを、回転式 Rz(α)Rx(β)Ry(γ) から東・北・上の成分で求める
+function onOri(e) {
+  if (locked || e.alpha == null || e.beta == null) return;
+  applyOrientation(e.alpha, e.beta);
+}
+function applyOrientation(alphaDeg, betaDeg) {
+  const a = alphaDeg * D, b = betaDeg * D;
+  const ve = -Math.sin(a) * Math.cos(b), vn = Math.cos(a) * Math.cos(b), vu = Math.sin(b);
+  if (!hasFirst) { fe = ve; fn = vn; fu = vu; hasFirst = true; }
+  else { const k = 0.25; fe += k * (ve - fe); fn += k * (vn - fn); fu += k * (vu - fu); }
+  const decl = parseFloat($('decl').value) || 0;
+  curAlt = Math.asin(Math.max(-1, Math.min(1, fu))) / D;
+  curAz = ((Math.atan2(fe, fn) / D + decl) % 360 + 360) % 360;
+  $('dir').textContent = `方位 ${curAz.toFixed(1)}° (${compass(curAz)})\n高度角 ${curAlt >= 0 ? '+' : ''}${curAlt.toFixed(1)}°`;
+}
+// ---------- 機種の選択(Android / iPhone) ----------
+// Android(Chrome): deviceorientationabsolute で、磁北基準の向きを直接取れる。
+// iPhone(Safari): deviceorientationabsolute が使えないため、許可を求めたうえで deviceorientation を使い、
+//   コンパスの値(webkitCompassHeading)との差を求めて、Android と同じ「磁北基準の向き」に直す。
+let device = null;   // 'android' か 'ios'
+let iosCal = false, offC = 0, offS = 0, dbgAt = 0;
+function onOriIOS(e) {
+  if (locked || e.alpha == null || e.beta == null) return;
+  const h = e.webkitCompassHeading, acc = e.webkitCompassAccuracy;
+  // 傾きが小さいときだけコンパスの値を信用して、差(補正量)をゆっくり更新する。空へ向けて傾けたら補正量は固定。
+  const usable = h != null && !isNaN(h) && !(acc < 0) && Math.abs(e.beta) < 60 && Math.abs(e.gamma) < 60;
+  if (usable) {
+    const th = ((((360 - h) - e.alpha) % 360) + 360) % 360 * D;
+    if (!iosCal) { offC = Math.cos(th); offS = Math.sin(th); iosCal = true; }
+    else { const k = 0.05; offC += k * (Math.cos(th) - offC); offS += k * (Math.sin(th) - offS); }
+  }
+  const off = Math.atan2(offS, offC) / D;
+  const now = Date.now();
+  if (now - dbgAt > 300) {   // 試験用の診断表示
+    dbgAt = now;
+    $('dbg').textContent = `iPhone  コンパス ${h == null ? '--' : h.toFixed(0)}° ±${acc == null ? '--' : acc.toFixed(0)}°  補正 ${iosCal ? off.toFixed(0) : '--'}°  β ${e.beta.toFixed(0)}°`;
+  }
+  if (!iosCal) { $('dir').textContent = '方位 --°\n方位を合わせています…'; return; }
+  applyOrientation(e.alpha + off, e.beta);
+}
+// iPhone の診断表示は、拡張モードのときだけ出す
+function showDiag() {
+  $('sensorRow').hidden = !(device === 'ios' && $('ext').getAttribute('aria-pressed') === 'true');
+  map.invalidateSize();   // 行の有無で地図の高さが変わるため
+}
+function closeStart() {
+  $('start').hidden = true; store('device', device);
+  if (!observer) { $('notice').hidden = false; $('noticeOk').focus(); }   // 観測地が未設定のときだけ、案内を出す
+}
+$('noticeOk').addEventListener('click', () => { $('notice').hidden = true; });
+$('startAndroid').addEventListener('click', () => {
+  if (!('ondeviceorientationabsolute' in window)) {
+    $('startMsg').textContent = 'このブラウザでは Android 用の方位が取得できません。\nChrome で開くか、iPhone を選んでください。';
+    return;
+  }
+  device = 'android';
+  window.addEventListener('deviceorientationabsolute', onOri, true);
+  closeStart();
+});
+$('startIos').addEventListener('click', async () => {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const r = await DeviceOrientationEvent.requestPermission();   // タップ操作の中で呼ぶ必要がある
+      if (r !== 'granted') {
+        $('startMsg').textContent = '動きと向きの許可がありません。\nSafari のサイトの設定を確認して、ページを開き直してください。';
+        return;
+      }
+    }
+    device = 'ios';
+    window.addEventListener('deviceorientation', onOriIOS, true);
+    showDiag();
+    closeStart();
+    $('info').textContent = '方位を合わせています。画面を上にして、水平に近く持ってください';
+    setTimeout(() => {
+      if (!iosCal) $('info').textContent = '方位を合わせられません。画面を上にして水平に近く持つか、ページを開き直して機種の選択を確認してください';
+    }, 5000);
+  } catch (err) {
+    $('startMsg').textContent = `センサーを開始できません: ${err && err.message ? err.message : '原因不明'}`;
+  }
+});
+{ const d = load('device');   // 前回選んだ機種を枠で示す
+  if (d === 'android') $('startAndroid').classList.add('last');
+  if (d === 'ios') $('startIos').classList.add('last'); }
+if (!window.isSecureContext) {
+  $('info').textContent = 'HTTPS で開いてください(センサーが使えません)。';
+  $('startMsg').textContent = 'HTTPS で開いてください(センサーが使えません)。';
+}
+
+// ---------- ロック & プロット ----------
+$('lock').addEventListener('click', () => {
+  if (running) { stopRun(false); return; }   // 連続計測中は停止
+  if (locked) {                       // 解除: 線だけ消してマーカーは残す
+    locked = false;
+    if (currentLine) { map.removeLayer(currentLine); currentLine = null; }
+    $('lockLabel').textContent = 'ロック'; $('lock').classList.remove('on');
+    $('info').textContent = '計測中';
+    return;
+  }
+  if (!observer) { $('info').textContent = '先に観測地点を設定してください(地図を長押し)'; return; }
+  if (device === 'ios' && !iosCal) { $('info').textContent = '方位がまだ合っていません。画面を上にして、水平に近く持ってください'; return; }
+  if ($('cont').checked) { startRun(); return; }   // 連続計測
+  if (curAlt < 1) { $('info').textContent = '高度角が低すぎます(1°以上にしてください)'; return; }
+  locked = true;
+  $('lockLabel').textContent = '解除して再計測'; $('lock').classList.add('on');
+  plotMeteor(curAz, curAlt);
+});
+
+function addMeteorLayer(r, open) {
+  const p = L.latLng(r.lat, r.lon);
+  const mk = L.circleMarker(p, { radius: 8, className: 'm-meteor' }).addTo(map)
+    .bindTooltip(String(r.n), { permanent: true, direction: 'top' });
+  meteorMarkers.push(mk);
+  historyPoints.push(p);
+  maxGroundKm = Math.max(maxGroundKm, r.groundKm);
+}
+
+function plotMeteor(az, alt) {
+  const H = getHeightKm();
+  const fix = meteorPoint(observer.lat, observer.lng, az, alt, H);
+  const r = {
+    n: records.length + 1, time: fmtTime(new Date()),
+    obsLat: observer.lat, obsLon: observer.lng, region: $('region').value.trim(),
+    az, alt, lat: fix.lat, lon: fix.lon, groundKm: fix.groundKm, slantKm: fix.slantKm,
+    decl: parseFloat($('decl').value) || 0, mode: '単発', heightKm: H
+  };
+  records.push(r); store('records', records);
+  if (!isFar(L.latLng(r.lat, r.lon))) currentLine = L.polyline([observer, L.latLng(r.lat, r.lon)], { className: 'm-line' }).addTo(map);   // 遠いときは線を引かない
+  addMeteorLayer(r, true);
+
+  fitAll();   // 表示範囲は「観測点＋全履歴」に合わせる(近い点でもズームインしない)
+  $('info').textContent = `#${r.n} ロック中 ${r.time.slice(11)}(高さ ${H} km仮定)\n観測地から 地表 ${fmtKm(fix.groundKm)} km / 直線 ${fmtKm(fix.slantKm)} km`;
+}
+
+// ---------- 連続計測(1秒ごとに記録。300件または5分で自動OFF) ----------
+const MAX_DATA = 300, MAX_MS = 300000;
+let running = false, runTimer = null, runStart = 0, runCount = 0, runId = 0, trail = null;
+
+// 拡張モードで、最新の推定位置が遠い(地図に収まらない)ときだけ、緯度経度とGoogleマップへのリンクを出す
+function updateMapLink() {
+  const a = $('gmap'), r = records[records.length - 1];
+  const show = !!(observer && r && $('ext').getAttribute('aria-pressed') === 'true' && isFar(L.latLng(r.lat, r.lon)));
+  if (show) {
+    const ns = r.lat >= 0 ? '北緯' : '南緯', ew = r.lon >= 0 ? '東経' : '西経';
+    const ll = `${r.lat.toFixed(6)},${r.lon.toFixed(6)}`;
+    a.href = `https://www.google.com/maps/place/${ll}/@${ll},1z`;   // 推定位置に印を付け、最初から世界全体が見える倍率(1z)で開く
+    a.textContent = `#${r.n} の推定位置をGoogleマップで開く(${ns}${Math.abs(r.lat).toFixed(2)}° ${ew}${Math.abs(r.lon).toFixed(2)}°)`;
+  }
+  if (a.hidden === show) { a.hidden = !show; map.invalidateSize(); }   // 表示の有無で地図の高さが変わるため
+}
+function fitAll() {
+  updateMapLink();
+  if (!observer || !historyPoints.length) return;
+  if (maxGroundKm < 20) map.setView(observer, 10);
+  else if (isFar(...historyPoints)) map.setView(historyPoints[historyPoints.length - 1], 5);   // 遠いとき: 最新の推定位置を中心に、地図が出る最小の倍率で表示
+  else map.fitBounds(L.latLngBounds([observer, ...historyPoints]), { padding: [40, 40] });
+}
+// 観測地点と点(群)が、地図の絵が出る最小の倍率(5)でも1画面に収まらないほど遠いか
+function isFar(...pts) {
+  map.setMinZoom(1);                                                // いったん縮小できるようにして、収まる倍率を調べる
+  const z = map.getBoundsZoom(L.latLngBounds([observer, ...pts]), false, L.point(80, 80));
+  map.setMinZoom(5);
+  return z < 5;
+}
+function addDot(r) {
+  const p = L.latLng(r.lat, r.lon);
+  const mk = L.circleMarker(p, { radius: 3, className: 'm-dot' }).addTo(map);
+  meteorMarkers.push(mk); historyPoints.push(p);
+  maxGroundKm = Math.max(maxGroundKm, r.groundKm);
+  return p;
+}
+function startRun() {
+  running = true; runStart = Date.now(); runId = runStart; runCount = 0;
+  trail = L.polyline([], { className: 'm-trail' }).addTo(map);
+  meteorMarkers.push(trail);
+  $('lockLabel').textContent = '停止'; $('lock').classList.add('on');
+  $('cont').disabled = true; $('height').disabled = true; $('hreset').disabled = true;
+  tick();
+  runTimer = setInterval(tick, 1000);
+}
+function tick() {
+  const elapsed = Date.now() - runStart;
+  if (runCount >= MAX_DATA || elapsed >= MAX_MS) { stopRun(true); return; }
+  const mm = `${pad(Math.floor(elapsed / 60000))}:${pad(Math.floor(elapsed / 1000) % 60)}`;
+  if (curAlt < 1) {
+    $('info').textContent = `連続計測中 ${runCount}/${MAX_DATA} (${mm})\n高度角が1°未満のため、この回は記録しません`;
+    return;
+  }
+  const H = getHeightKm();
+  const fix = meteorPoint(observer.lat, observer.lng, curAz, curAlt, H);
+  const r = {
+    n: records.length + 1, time: fmtTime(new Date()),
+    obsLat: observer.lat, obsLon: observer.lng, region: $('region').value.trim(),
+    az: curAz, alt: curAlt, lat: fix.lat, lon: fix.lon, groundKm: fix.groundKm, slantKm: fix.slantKm,
+    decl: parseFloat($('decl').value) || 0, mode: '連続', run: runId, heightKm: H
+  };
+  records.push(r); store('records', records); runCount++;
+  const p = addDot(r);
+  if (isFar(p)) {                          // 遠いとき: 線は引かず、推定位置を地図の中心に表示する
+    if (currentLine) { map.removeLayer(currentLine); currentLine = null; }
+    map.setView(p, 5, { animate: false });
+  } else {
+    trail.addLatLng(p);
+    if (currentLine) currentLine.setLatLngs([observer, p]);
+    else currentLine = L.polyline([observer, p], { className: 'm-line' }).addTo(map);
+    if (runCount === 1) fitAll();
+  }
+  updateMapLink();
+  if ($('bottom').classList.contains('show-result')) refreshResult();
+  $('info').textContent = `連続計測中 ${runCount}/${MAX_DATA} (${mm} / 05:00)\n最新 #${r.n}: ${fix.lat.toFixed(6)}, ${fix.lon.toFixed(6)}(地表 ${fmtKm(fix.groundKm)} km)`;
+}
+function stopRun(auto) {
+  clearInterval(runTimer); runTimer = null; running = false;
+  if (currentLine) { map.removeLayer(currentLine); currentLine = null; }
+  $('lockLabel').textContent = 'ロック'; $('lock').classList.remove('on');
+  $('cont').disabled = false; $('height').disabled = false; $('hreset').disabled = false;
+  if (auto) $('cont').checked = false;   // 自動OFF: チェックも外す
+  fitAll();
+  $('info').textContent = `連続計測を${auto ? '自動で' : ''}終了しました(${runCount}件を記録)`;
+}
+
+// 画面が隠れると向きが更新されず、同じ値が記録され続けるため、連続計測は終了する
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden || !running) return;
+  stopRun(false);
+  $('info').textContent = `画面が隠れたため、連続計測を終了しました(${runCount}件を記録)`;
+});
+
+// 保存済みの履歴を地図に復元(連続計測は点と軌跡を再現)
+function restoreRecords() {
+  const runs = {};
+  records.forEach(r => {
+    if (r.mode === '連続') { addDot(r); (runs[r.run] = runs[r.run] || []).push(L.latLng(r.lat, r.lon)); }
+    else addMeteorLayer(r, false);
+  });
+  Object.values(runs).forEach(pts => meteorMarkers.push(L.polyline(pts, { className: 'm-trail' }).addTo(map)));
+}
+
+// 保存済みの観測地点と履歴を復元
+{
+  const s = load('observer');
+  if (s) setObserver({ lat: s[0], lng: s[1] }, true, false, s[2] || '');
+  restoreRecords();
+  if (!observer && $('info').textContent === '計測中') $('info').textContent = '地図を長押しして観測地点を設定してください';
+}
+
+// ---------- 履歴消去(誤タップ防止に2回押し) ----------
+let armed = null;
+const disarm = () => { clearTimeout(armed); armed = null; $('clear').textContent = '履歴消去'; };
+$('clear').addEventListener('click', () => {
+  if (records.length && !armed) {
+    $('clear').textContent = 'もう一度で消去';
+    armed = setTimeout(disarm, 3000);
+    return;
+  }
+  disarm();
+  if (running) stopRun(false);
+  meteorMarkers.forEach(m => map.removeLayer(m));
+  if (currentLine) map.removeLayer(currentLine);
+  meteorMarkers = []; historyPoints = []; currentLine = null; maxGroundKm = 0;
+  records = []; store('records', records);
+  updateMapLink();
+  if ($('bottom').classList.contains('show-result')) refreshResult();
+});
+
+// ---------- 観測結果(コンマ区切りテキスト)の表示とコピー ----------
+const HEADER = ['観測地緯度', '観測地経度', '地域名', '番号', '観測時刻', '方位(°)', '方位(16方位)', '高度角(°)',
+                '高さ(km)', '推定位置緯度', '推定位置経度', '観測地からの地表距離(km)', '直線距離(km)', '偏角補正(°)', '測定種別'];
+const esc = v => { v = String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+
+function resultText() {
+  if (!records.length) return '';
+  const rows = records.map(r => [
+    r.obsLat.toFixed(6), r.obsLon.toFixed(6), r.region, r.n, r.time,
+    r.az.toFixed(1), compass(r.az), r.alt.toFixed(1), r.heightKm ?? 100,
+    r.lat.toFixed(6), r.lon.toFixed(6), +r.groundKm.toPrecision(6), +r.slantKm.toPrecision(6), r.decl.toFixed(1), r.mode || '単発']);
+  return [HEADER, ...rows].map(r => r.map(esc).join(',')).join('\n');
+}
+function refreshResult() {
+  $('resultText').value = resultText() || 'まだ観測結果がありません。ロックで測定すると記録されます。';
+}
+function showResult(on) {                 // ロックボタンの場所に観測結果を表示/非表示
+  $('bottom').classList.toggle('show-result', on);
+  $('result').setAttribute('aria-pressed', String(on));
+  if (on) refreshResult();
+}
+$('result').addEventListener('click', () => showResult(!$('bottom').classList.contains('show-result')));
+$('closeResult').addEventListener('click', () => showResult(false));
+
+$('copy').addEventListener('click', () => {
+  const text = resultText();
+  if (!text) { $('info').textContent = 'コピーするデータがありません。ロックで測定すると記録されます'; return; }
+  const done = () => {
+    $('info').textContent = `観測結果 ${records.length}件をコピーしました。メールなどに貼り付けできます`;
+    $('copy').textContent = 'コピーしました';
+    setTimeout(() => { $('copy').textContent = '履歴コピー'; }, 1500);
+  };
+  const fallback = () => {                // クリップボードAPIが使えない場合
+    const ta = $('resultText'); ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length);
+    try { document.execCommand('copy') ? done() : ($('info').textContent = 'コピーできませんでした。表示された文字を長押しして選択してください'); }
+    catch (e) { $('info').textContent = 'コピーできませんでした。表示された文字を長押しして選択してください'; }
+  };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+  else fallback();
+});
+
+// ---------- Google Earth(KML)出力 ----------
+// 観測地点・推定位置(緯度・経度・高さ)をKMLにして保存する。Google Earth で読み込むと、高さのある3D表示で見られる。
+// 高さは「地面からの高さ(relativeToGround)」。単発は★の点と地面までの縦線、連続計測は軌跡と地面までの壁で立体的に表示する。
+const ICON = 'https://maps.google.com/mapfiles/kml/shapes/';
+const KML_STYLES = `
+<Style id="obs"><IconStyle><color>ffffa87a</color><scale>1.1</scale><Icon><href>${ICON}placemark_circle.png</href></Icon></IconStyle></Style>
+<Style id="meteor"><IconStyle><scale>1.3</scale><Icon><href>${ICON}star.png</href></Icon></IconStyle><LineStyle><color>b0ffffff</color><width>1</width></LineStyle></Style>
+<Style id="sight"><LineStyle><color>ff5e6bff</color><width>3</width></LineStyle></Style>
+<Style id="trail"><LineStyle><color>ff47b3ff</color><width>4</width></LineStyle></Style>
+<Style id="drop"><LineStyle><color>b047b3ff</color><width>1</width></LineStyle><PolyStyle><color>0d47b3ff</color></PolyStyle></Style>
+<Style id="dot"><IconStyle><color>ff47b3ff</color><scale>0.7</scale><Icon><href>${ICON}placemark_circle.png</href></Icon></IconStyle><LabelStyle><scale>0</scale></LabelStyle></Style>
+`;
+const xe = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const altM = r => +((r.heightKm ?? 100) * 1000).toFixed(3);                 // 高さ[m]
+const kc = (lon, lat, alt) => `${(+lon).toFixed(7)},${(+lat).toFixed(7)},${alt}`;
+function kmlDesc(r) {
+  const rows = [
+    `${r.time}`, r.region ? `観測地: ${r.region}` : '',
+    `方位 ${r.az.toFixed(1)}°(${compass(r.az)})  高度角 ${r.alt.toFixed(1)}°`,
+    `高さ ${r.heightKm ?? 100} km(仮定)`,
+    `観測地から 地表 ${fmtKm(r.groundKm)} km / 直線 ${fmtKm(r.slantKm)} km`,
+    `測定種別: ${r.mode || '単発'}`].filter(Boolean);
+  return `<description><![CDATA[${rows.map(xe).join('<br>')}]]></description>`;
+}
+function buildKml() {
+  const pm = (name, desc, style, geom) => `<Placemark><name>${xe(name)}</name>${desc}<styleUrl>#${style}</styleUrl>${geom}</Placemark>\n`;
+  const fol = (name, inner) => `<Folder><name>${xe(name)}</name><open>1</open>\n${inner}</Folder>\n`;
+  const point = (r, name, style, extrude) => pm(name, kmlDesc(r), style,
+    `<Point>${extrude ? '<extrude>1</extrude>' : ''}<altitudeMode>relativeToGround</altitudeMode><coordinates>${kc(r.lon, r.lat, altM(r))}</coordinates></Point>`);
+  const sight = (r, name) => pm(name, '', 'sight',
+    `<LineString><altitudeMode>relativeToGround</altitudeMode><coordinates>${kc(r.obsLon, r.obsLat, 0)} ${kc(r.lon, r.lat, altM(r))}</coordinates></LineString>`);
+
+  const singles = records.filter(r => r.mode !== '連続');
+  const runs = {};
+  records.filter(r => r.mode === '連続').forEach(r => (runs[r.run] = runs[r.run] || []).push(r));
+
+  // 観測地点(同じ場所は1つにまとめる)
+  const seen = new Map();
+  records.forEach(r => { const k = r.obsLat + ',' + r.obsLon; if (!seen.has(k)) seen.set(k, r); });
+  let body = fol('観測地点', [...seen.values()].map(r => pm('観測地点' + (r.region ? ' ' + r.region : ''), '', 'obs',
+    `<Point><altitudeMode>clampToGround</altitudeMode><coordinates>${kc(r.obsLon, r.obsLat, 0)}</coordinates></Point>`)).join(''));
+
+  if (singles.length) {
+    body += fol('ロックした測定', singles.map(r => point(r, '#' + r.n, 'meteor', true) + sight(r, `#${r.n} 観測地からの線`)).join(''));
+  }
+  Object.values(runs).forEach(arr => {
+    let inner = '';
+    if (arr.length > 1) {
+      const co = arr.map(r => kc(r.lon, r.lat, altM(r))).join(' ');
+      inner += pm('軌跡', '', 'trail', `<LineString><altitudeMode>relativeToGround</altitudeMode><coordinates>${co}</coordinates></LineString>`);
+      inner += pm('軌跡から地面への線', '', 'drop', `<LineString><extrude>1</extrude><altitudeMode>relativeToGround</altitudeMode><coordinates>${co}</coordinates></LineString>`);
+    }
+    // 開始・終了は★(地面までの縦線つき)と観測地からの線で示す。間の1秒ごとの点は、小さな丸
+    inner += point(arr[0], `開始 #${arr[0].n}`, 'meteor', true) + sight(arr[0], '開始時の線');
+    if (arr.length > 1) inner += point(arr[arr.length - 1], `終了 #${arr[arr.length - 1].n}`, 'meteor', true) + sight(arr[arr.length - 1], '終了時の線');
+    inner += arr.map(r => point(r, '#' + r.n, 'dot', false)).join('');
+    body += fol(`連続計測 ${arr[0].time}(${arr.length}件)`, inner);
+  });
+
+  // 最初に見える位置: 最新の観測地点から、最後の測定の方位を向いて、斜め上から
+  const last = records[records.length - 1];
+  const maxH = Math.max(...records.map(r => altM(r))), maxG = Math.max(...records.map(r => r.groundKm)) * 1000;
+  const range = Math.round(Math.min(4e7, Math.max(3000, maxH * 3, maxG * 2.2)));   // 月(38万km)でも、最初の視点は地球全体が見える程度に
+  const look = `<LookAt><longitude>${last.obsLon.toFixed(7)}</longitude><latitude>${last.obsLat.toFixed(7)}</latitude><altitude>0</altitude><heading>${last.az.toFixed(1)}</heading><tilt>65</tilt><range>${range}</range><altitudeMode>relativeToGround</altitudeMode></LookAt>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document>\n<name>${xe('流星ポインター ' + fmtTime(new Date()))}</name>\n` +
+    `<description>${xe(`測定 ${records.length}件。高さは、地面からの高さ(仮定値)です。`)}</description>\n${look}\n${KML_STYLES}${body}</Document>\n</kml>\n`;
+}
+const kmlName = () => 'shootingstar_' + fmtTime(new Date()).replace(/[-: ]/g, m => m === ' ' ? '_' : '') + '.kml';
+// ボタンは本物のリンク(<a download>)。タップの直前に、最新の内容でファイルを用意する。
+// 長押しして出るメニューの「リンクをダウンロード」は、ブラウザ自身が保存するので、2回目以降も保存できる。
+let kmlUrl = null, kmlFresh = false;
+function prepareKml() {
+  if (!records.length) return false;
+  if (kmlUrl) URL.revokeObjectURL(kmlUrl);   // 前回のファイルは破棄
+  // 種類を汎用(octet-stream)にする: KML専用の種類だと、Android が Google Earth アプリに渡そうとして、保存に失敗することがある
+  kmlUrl = URL.createObjectURL(new Blob([buildKml()], { type: 'application/octet-stream' }));
+  const a = $('kml'); a.href = kmlUrl; a.download = kmlName();
+  kmlFresh = true;
+  return true;
+}
+$('kml').addEventListener('pointerdown', prepareKml);
+$('kml').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') prepareKml(); });
+$('kml').addEventListener('click', e => {
+  if (!records.length) { e.preventDefault(); $('info').textContent = '出力するデータがありません。ロックで測定すると記録されます'; return; }
+  if (!kmlFresh) { e.preventDefault(); prepareKml(); $('kml').click(); return; }   // 念のため(用意が間に合わなかった場合)
+  kmlFresh = false;
+  const nc = records.filter(r => r.mode === '連続').length;
+  $('info').textContent = `KMLに出力しました(単発 ${records.length - nc}件 / 連続計測 ${nc}件)。Google Earth の「インポート」から読み込んでください`;
+});
+
+// ---------- 高さの候補(入力欄をタップすると表示。選ぶとその高さになる) ----------
+const hlist = $('hlist');
+function showHList() {
+  const r = $('height').getBoundingClientRect();
+  hlist.style.left = Math.max(4, r.left) + 'px';
+  hlist.style.top = (r.bottom + 4) + 'px';
+  hlist.hidden = false;
+}
+const hideHList = () => { hlist.hidden = true; };
+$('height').addEventListener('focus', showHList);
+$('height').addEventListener('pointerdown', () => { if (hlist.hidden) setTimeout(showHList, 0); });
+$('height').addEventListener('input', hideHList);                 // 数値を打ち始めたら閉じる
+$('height').addEventListener('blur', () => setTimeout(hideHList, 150));
+hlist.addEventListener('pointerdown', e => {
+  e.preventDefault();                                              // 入力欄からフォーカスが外れて、先に閉じるのを防ぐ
+  const b = e.target.closest('button[data-km]');
+  if (!b) return;
+  $('height').value = b.dataset.km;
+  hideHList(); $('height').blur();
+  $('height').dispatchEvent(new Event('change'));                  // 範囲の確認などを通す
+});
+
+// ---------- 使い方の説明 ----------
+function showHelp(on) {
+  $('help').hidden = !on;
+  if (on) $('helpClose').focus(); else $('helpBtn').focus();
+}
+$('helpBtn').addEventListener('click', () => showHelp(true));
+$('helpClose').addEventListener('click', () => showHelp(false));
+$('help').addEventListener('click', e => { if (e.target === $('help')) showHelp(false); });   // 枠の外をタップしても閉じる
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('help').hidden) showHelp(false); });
+
+// ---------- 拡張モード(初めての人向けに、上級者向けの機能は普段は隠す) ----------
+function setExt(on) {
+  if (!on && running) {
+    $('info').textContent = '連続計測中は、拡張モードを閉じられません。先に「停止」を押してください';
+    return;
+  }
+  document.querySelectorAll('.ext-only').forEach(el => { el.hidden = !on; });
+  hideHList();
+  $('ext').setAttribute('aria-pressed', String(on));
+  if (!on) {   // 閉じるときは、標準の設定(高さ100km・単発・偏角は自動)に戻す
+    $('height').value = H_DEF;
+    $('cont').checked = false;
+    declEdited = false;
+    $('decl').value = (observer ? declApprox(observer.lat) : -7.5).toFixed(1);
+  }
+  showDiag();
+  updateMapLink();
+  store('ext', on);
+}
+$('ext').addEventListener('click', () => setExt($('ext').getAttribute('aria-pressed') !== 'true'));
+setExt(!!load('ext'));
+
+// ---------- ナイトモード ----------
+function setNight(on) {
+  document.body.classList.toggle('night', on);
+  $('night').setAttribute('aria-pressed', String(on));
+  document.querySelector('meta[name="theme-color"]').content = on ? '#000000' : '#080b14';
+  store('night', on);
+}
+// ナイトモード中は全画面にして、ブラウザの明るい枠(アドレスバーなど)を隠す
+const enterFs = () => {
+  const el = document.documentElement;
+  if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+};
+const exitFs = () => {
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+};
+$('night').addEventListener('click', () => {
+  const on = !document.body.classList.contains('night');
+  setNight(on);
+  on ? enterFs() : exitFs();
+});
+setNight(!!load('night'));
+// 全画面表示はタップ操作がないと始められないため、ナイトモードのまま開き直したときは最初のタップで全画面にする
+if (document.body.classList.contains('night')) {
+  document.addEventListener('click', () => { if (document.body.classList.contains('night')) enterFs(); }, { once: true, capture: true });
+}
+</script>
+</body>
+</html>
